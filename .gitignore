@@ -1,6 +1,5 @@
 # IGNORE THE PDFS
 data/*
-db/*
 temp
 
 .DS_Store
