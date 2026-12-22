@@ -32,7 +32,10 @@ def split_text(documents):
 
 def create_db():
     print('creating db')
-    db = InMemoryVectorStore.from_documents(split_text(get_pdf_documents()), get_embedding())
+    splits = split_text(get_pdf_documents())
+    if not splits:
+        raise ValueError("No text found in the data folder. Please add a pdf that contains text.")
+    db = InMemoryVectorStore.from_documents(splits, get_embedding())
     print('done creating db')
     return db
 
