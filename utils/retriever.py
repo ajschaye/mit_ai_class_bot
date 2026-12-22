@@ -1,25 +1,15 @@
 import dotenv
-import os, shutil
 from langchain_community.document_loaders import PyPDFDirectoryLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_chroma import Chroma
+from langchain_core.vectorstores import InMemoryVectorStore
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_openai import OpenAIEmbeddings
-import chromadb
 
 dotenv.load_dotenv()
 
+_db = None
+
 def get_embedding():
     return OpenAIEmbeddings()
-
-def get_db_path():
-    return "db"
-
-def get_chroma_settings():
-    return chromadb.Settings(
-        is_persistent=True,
-        persist_directory=get_db_path(),
-        anonymized_telemetry=False
-    )
 
 def get_pdf_documents():
     DATA_FOLDER = "data"
@@ -40,42 +30,16 @@ def split_text(documents):
     print('done splitting text')
     return splits
 
-def create_Chroma_db(text_splits):
-    print('creating db and saving here: {}'.format(get_db_path()))
-    
-    # Ensure the directory exists
-    os.makedirs(get_db_path(), exist_ok=True)
-    
-    # Initialize ChromaDB with proper settings
-    db = Chroma.from_documents(
-        documents=text_splits,
-        embedding=get_embedding(),
-        persist_directory=get_db_path(),
-        client_settings=get_chroma_settings()
-    )
+def create_db():
+    print('creating db')
+    db = InMemoryVectorStore.from_documents(split_text(get_pdf_documents()), get_embedding())
     print('done creating db')
     return db
 
-def create_db():
-    pdfs = get_pdf_documents()
-    text = split_text(pdfs)
-    vector_db = create_Chroma_db(text)
-    return vector_db
-
 def rebuild_db():
-    print('rebuilding db')
-    print('deleting db')
-    try:
-        folder_path = get_db_path()
-        if os.path.exists(folder_path):
-            for filename in os.listdir(folder_path):
-                file_path = os.path.join(folder_path, filename)
-                if os.path.isfile(file_path) or os.path.islink(file_path):
-                    os.unlink(file_path)
-                elif os.path.isdir(file_path):
-                    shutil.rmtree(file_path)
-            print(f"All contents of the folder '{folder_path}' have been deleted.")
-    except Exception as e:
-        print(f"An error occurred: {e}")
+    global _db
+    _db = create_db()
+    return _db
 
-    return create_db()
+def get_db():
+    return _db if _db is not None else rebuild_db()
